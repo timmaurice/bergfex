@@ -120,7 +120,7 @@ async def _setup(hass: HomeAssistant, entry: MockConfigEntry) -> None:
 
 
 async def test_diagnostics_for_a_loaded_entry(
-    hass: HomeAssistant, enable_custom_integrations, aioclient_mock, hass_client
+    hass: HomeAssistant, enable_custom_integrations, aioclient_mock, bergfex_via_aioclient_mock, hass_client
 ):
     """Settings, the last poll, what the page yielded and what the caches hold."""
     _mock_bergfex(aioclient_mock)
@@ -202,7 +202,7 @@ async def test_diagnostics_for_a_loaded_entry(
 
 
 async def test_the_webhook_url_is_redacted_everywhere(
-    hass: HomeAssistant, enable_custom_integrations, aioclient_mock, hass_client
+    hass: HomeAssistant, enable_custom_integrations, aioclient_mock, bergfex_via_aioclient_mock, hass_client
 ):
     """The webhook url is what it takes to post to the display it feeds."""
     _mock_bergfex(aioclient_mock)
@@ -225,7 +225,7 @@ async def test_the_webhook_url_is_redacted_everywhere(
 
 
 async def test_an_entry_without_a_webhook_says_so(
-    hass: HomeAssistant, enable_custom_integrations, aioclient_mock, hass_client
+    hass: HomeAssistant, enable_custom_integrations, aioclient_mock, bergfex_via_aioclient_mock, hass_client
 ):
     """No url is stored as None, and None stays None rather than **REDACTED**."""
     _mock_bergfex(aioclient_mock)
@@ -238,7 +238,7 @@ async def test_an_entry_without_a_webhook_says_so(
 
 
 async def test_diagnostics_for_an_entry_that_never_set_up(
-    hass: HomeAssistant, enable_custom_integrations, aioclient_mock, hass_client
+    hass: HomeAssistant, enable_custom_integrations, aioclient_mock, bergfex_via_aioclient_mock, hass_client
 ):
     """The entry a report is most likely downloaded for has no runtime_data."""
     aioclient_mock.get(re.compile(r"."), status=503)
@@ -258,7 +258,7 @@ async def test_diagnostics_for_an_entry_that_never_set_up(
 
 
 async def test_a_refused_entry_carries_the_evidence(
-    hass: HomeAssistant, enable_custom_integrations, aioclient_mock, hass_client
+    hass: HomeAssistant, enable_custom_integrations, aioclient_mock, bergfex_via_aioclient_mock, hass_client
 ):
     """The whole point of the section: it survives where the coordinator does not.
 

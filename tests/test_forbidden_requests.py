@@ -10,7 +10,9 @@ in one round instead of three.
 
 import logging
 
+import aiohttp
 import pytest
+from curl_cffi.requests.exceptions import Timeout
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from homeassistant.config_entries import ConfigEntryState
@@ -494,3 +496,92 @@ def test_the_repair_card_names_the_way_out():
         for placeholder in ("{host}", "{status}", "{resorts}", "{cf_ray}"):
             assert placeholder in issue["description"], (path.name, placeholder)
         assert "{host}" in issue["title"], path.name
+
+
+# --- curl_cffi ------------------------------------------------------------
+
+
+class _CurlResponse:
+    def __init__(self, status, *, body=b"", headers=None, url=FINAL):
+        self.status_code = status
+        self.url = url
+        self.headers = headers or {}
+        self.content = body
+        self.text = body.decode()
+
+
+class _CurlSession:
+    instances = []
+
+    def __init__(self, response=None, error=None, **kwargs):
+        self.kwargs = kwargs
+        self.gets = []
+        self._response = response
+        self._error = error
+        _CurlSession.instances.append(self)
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *exc):
+        return False
+
+    async def get(self, url, **kwargs):
+        self.gets.append((url, kwargs))
+        if self._error:
+            raise self._error
+        return self._response
+
+
+def _patch_curl(**answer):
+    _CurlSession.instances.clear()
+    return patch(
+        "custom_components.bergfex.fetch.AsyncSession",
+        lambda **kwargs: _CurlSession(**answer, **kwargs),
+    )
+
+
+def _ha_session():
+    return MagicMock(spec=aiohttp.ClientSession)
+
+
+@pytest.mark.asyncio
+async def test_ha_session_fetches_with_curl():
+    session = _ha_session()
+    with _patch_curl(response=_CurlResponse(200, body=b"<html>page</html>")):
+        text = await async_fetch_text(
+            session, REQUESTED, timeout=aiohttp.ClientTimeout(total=15)
+        )
+
+    assert text == "<html>page</html>"
+    curl = _CurlSession.instances[0]
+    assert curl.kwargs == {"impersonate": "chrome"}
+    assert curl.gets == [(REQUESTED, {"allow_redirects": True, "timeout": 15})]
+    session.get.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_curl_refusal_keeps_details():
+    with _patch_curl(
+        response=_CurlResponse(
+            403,
+            body=BLOCK_PAGE,
+            headers={"cf-ray": "8f0a1b2c3d4e5f67-FRA", "server": "cloudflare"},
+        )
+    ):
+        with pytest.raises(BergfexRefused) as raised:
+            await async_fetch_text(_ha_session(), REQUESTED)
+
+    err = raised.value
+    assert err.status == 403 and err.is_refusal
+    assert err.requested_url == REQUESTED and err.final_url == FINAL
+    assert err.cf_ray == "8f0a1b2c3d4e5f67-FRA"
+    assert len(err.excerpt) <= EXCERPT_BYTES
+    assert "Attention Required" in err.excerpt
+
+
+@pytest.mark.asyncio
+async def test_curl_error_becomes_client_error():
+    with _patch_curl(error=Timeout("timed out")):
+        with pytest.raises(aiohttp.ClientError):
+            await async_fetch_text(_ha_session(), REQUESTED)

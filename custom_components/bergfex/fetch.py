@@ -10,6 +10,9 @@ raise_for_status() fires before anything is read. A user could only report
 "403, message='Forbidden'", which does not say whether an address was blocked, a
 rate limit hit, or a rule matched - and names the end of a redirect chain
 without saying what was asked for.
+
+Cloudflare blocks aiohttp's TLS fingerprint with a 403, so pages are fetched
+with curl_cffi impersonating Chrome.
 """
 
 from __future__ import annotations
@@ -17,6 +20,10 @@ from __future__ import annotations
 import logging
 import re
 from typing import Any
+
+import aiohttp
+from curl_cffi.requests import AsyncSession
+from curl_cffi.requests.exceptions import RequestException
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -99,10 +106,16 @@ async def _async_refusal(response: Any, requested_url: str) -> BergfexRefused:
     except Exception:  # pragma: no cover - a torn-off body is not the story
         raw = b""
 
+    return _refusal(response.status, requested_url, response, raw)
+
+
+def _refusal(
+    status: int, requested_url: str, response: Any, raw: bytes
+) -> BergfexRefused:
     excerpt = _WHITESPACE.sub(" ", raw.decode("utf-8", errors="replace")).strip()
 
     return BergfexRefused(
-        status=response.status,
+        status=status,
         requested_url=requested_url,
         final_url=str(response.url),
         cf_ray=response.headers.get("cf-ray"),
@@ -112,12 +125,33 @@ async def _async_refusal(response: Any, requested_url: str) -> BergfexRefused:
     )
 
 
+async def _async_fetch_curl(url: str, timeout: Any) -> str:
+    kwargs: dict[str, Any] = {"allow_redirects": True}
+    if timeout is not None:
+        kwargs["timeout"] = getattr(timeout, "total", timeout)
+    try:
+        async with AsyncSession(impersonate="chrome") as curl:
+            response = await curl.get(url, **kwargs)
+    except RequestException as err:
+        # callers handle aiohttp.ClientError
+        raise aiohttp.ClientError(f"{url}: {err}") from err
+    if response.status_code != 200:
+        raw = (response.content or b"")[:EXCERPT_BYTES]
+        raise _refusal(response.status_code, url, response, raw)
+    return response.text
+
+
 async def async_fetch_text(session: Any, url: str, *, timeout: Any = None) -> str:
     """Return a bergfex page, or raise BergfexRefused saying why not.
+
+    Home Assistant's aiohttp session is swapped for curl_cffi; any other
+    session (the test mocks) is used as is.
 
     `timeout` is passed through only when given, because the mock sessions in
     the tests take the arguments the integration actually uses.
     """
+    if isinstance(session, aiohttp.ClientSession):
+        return await _async_fetch_curl(url, timeout)
     kwargs = {"allow_redirects": True}
     if timeout is not None:
         kwargs["timeout"] = timeout
