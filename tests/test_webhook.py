@@ -7,6 +7,7 @@ from unittest.mock import patch
 import pytest
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from curl_fake import patch_session
 
 from custom_components.bergfex.const import CONF_WEBHOOK_URL, DOMAIN
 from custom_components.bergfex.coordinator import BergfexCoordinator
@@ -84,10 +85,7 @@ async def test_webhook_drops_only_last_update(
     }
     session = RecordingSession()
     with (
-        patch(
-            "custom_components.bergfex.coordinator.async_get_clientsession",
-            return_value=session,
-        ),
+        patch_session(session),
         patch(
             "custom_components.bergfex.coordinator.parse_resort_page",
             return_value=dict(parsed),
@@ -142,10 +140,7 @@ async def test_webhook_sends_season_dates_as_iso(
     }
     session = RecordingSession()
     with (
-        patch(
-            "custom_components.bergfex.coordinator.async_get_clientsession",
-            return_value=session,
-        ),
+        patch_session(session),
         patch(
             "custom_components.bergfex.coordinator.parse_resort_page",
             return_value=dict(parsed),
@@ -203,10 +198,7 @@ async def test_webhook_url_and_payload_stay_out_of_logs(
 
     caplog.set_level(logging.DEBUG)
     with (
-        patch(
-            "custom_components.bergfex.coordinator.async_get_clientsession",
-            return_value=FailingPost(),
-        ),
+        patch_session(FailingPost()),
         patch(
             "custom_components.bergfex.coordinator.parse_resort_page",
             return_value={"snow_mountain": "PAYLOAD-MARKER"},

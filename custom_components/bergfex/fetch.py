@@ -94,28 +94,12 @@ class BergfexRefused(Exception):
         return f"{parts[0]} ({'; '.join(parts[1:])})" if len(parts) > 1 else parts[0]
 
 
-async def _async_refusal(response: Any, requested_url: str) -> BergfexRefused:
-    """Build the exception, reading just enough of the body to explain it.
-
-    `text()` is never called here: a bergfex page is around 200 KB and none of it
-    belongs in a log line, while a block page says what matters in its first
-    paragraph.
-    """
-    try:
-        raw = await response.content.read(EXCERPT_BYTES)
-    except Exception:  # pragma: no cover - a torn-off body is not the story
-        raw = b""
-
-    return _refusal(response.status, requested_url, response, raw)
-
-
-def _refusal(
-    status: int, requested_url: str, response: Any, raw: bytes
-) -> BergfexRefused:
+def _refusal(response: Any, requested_url: str) -> BergfexRefused:
+    raw = (response.content or b"")[:EXCERPT_BYTES]
     excerpt = _WHITESPACE.sub(" ", raw.decode("utf-8", errors="replace")).strip()
 
     return BergfexRefused(
-        status=status,
+        status=response.status_code,
         requested_url=requested_url,
         final_url=str(response.url),
         cf_ray=response.headers.get("cf-ray"),
@@ -125,10 +109,11 @@ def _refusal(
     )
 
 
-async def _async_fetch_curl(url: str, timeout: Any) -> str:
+async def async_fetch_text(url: str, *, timeout: float | None = None) -> str:
+    """Return a bergfex page, or raise BergfexRefused saying why not."""
     kwargs: dict[str, Any] = {"allow_redirects": True}
     if timeout is not None:
-        kwargs["timeout"] = getattr(timeout, "total", timeout)
+        kwargs["timeout"] = timeout
     try:
         async with AsyncSession(impersonate="chrome") as curl:
             response = await curl.get(url, **kwargs)
@@ -136,34 +121,11 @@ async def _async_fetch_curl(url: str, timeout: Any) -> str:
         # callers handle aiohttp.ClientError
         raise aiohttp.ClientError(f"{url}: {err}") from err
     if response.status_code != 200:
-        raw = (response.content or b"")[:EXCERPT_BYTES]
-        raise _refusal(response.status_code, url, response, raw)
+        raise _refusal(response, url)
     return response.text
 
 
-async def async_fetch_text(session: Any, url: str, *, timeout: Any = None) -> str:
-    """Return a bergfex page, or raise BergfexRefused saying why not.
-
-    Home Assistant's aiohttp session is swapped for curl_cffi; any other
-    session (the test mocks) is used as is.
-
-    `timeout` is passed through only when given, because the mock sessions in
-    the tests take the arguments the integration actually uses.
-    """
-    if isinstance(session, aiohttp.ClientSession):
-        return await _async_fetch_curl(url, timeout)
-    kwargs = {"allow_redirects": True}
-    if timeout is not None:
-        kwargs["timeout"] = timeout
-    async with session.get(url, **kwargs) as response:
-        if response.status != 200:
-            raise await _async_refusal(response, url)
-        return await response.text()
-
-
-async def async_fetch_text_or_none(
-    session: Any, url: str, *, context: str
-) -> str | None:
+async def async_fetch_text_or_none(url: str, *, context: str) -> str | None:
     """Return a page, or None after saying what came back instead.
 
     For the fetches a poll can do without - the forecast pages, the region
@@ -171,7 +133,7 @@ async def async_fetch_text_or_none(
     integer, which could not be told apart from any other failure.
     """
     try:
-        return await async_fetch_text(session, url)
+        return await async_fetch_text(url)
     except BergfexRefused as err:
         _LOGGER.warning("Could not fetch %s: %s", context, err)
         return None

@@ -20,6 +20,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from curl_fake import CurlResponse, patch_curl, patch_curl_from, patch_session
 
 from custom_components.bergfex import refusal
 from custom_components.bergfex.__init__ import async_setup_entry
@@ -152,10 +153,8 @@ def _refused_session(status=403, headers=None):
 
 @pytest.mark.asyncio
 async def test_a_refusal_names_both_urls_and_the_ray_id():
-    session = _refused_session()
-
-    with pytest.raises(BergfexRefused) as raised:
-        await async_fetch_text(session, REQUESTED)
+    with patch_curl_from(_refused_session()), pytest.raises(BergfexRefused) as raised:
+        await async_fetch_text(REQUESTED)
 
     err = raised.value
     assert err.status == 403
@@ -169,16 +168,11 @@ async def test_a_refusal_names_both_urls_and_the_ray_id():
 
 
 @pytest.mark.asyncio
-async def test_the_page_is_not_pulled_in_to_be_thrown_away():
+async def test_only_the_start_of_a_block_page_is_kept():
     """A bergfex page is ~200 KB. None of it belongs in a log line."""
-    session = _refused_session()
+    with patch_curl_from(_refused_session()), pytest.raises(BergfexRefused) as raised:
+        await async_fetch_text(REQUESTED)
 
-    with pytest.raises(BergfexRefused) as raised:
-        await async_fetch_text(session, REQUESTED)
-
-    response = session.responses[0]
-    assert response.text_calls == 0
-    assert response.content.reads == [EXCERPT_BYTES]
     assert len(raised.value.excerpt) <= EXCERPT_BYTES
     assert "Attention Required" in raised.value.excerpt
 
@@ -186,29 +180,26 @@ async def test_the_page_is_not_pulled_in_to_be_thrown_away():
 @pytest.mark.asyncio
 async def test_the_excerpt_stays_out_of_the_message():
     """It goes to diagnostics and debug, not into every log line."""
-    session = _refused_session()
-
-    with pytest.raises(BergfexRefused) as raised:
-        await async_fetch_text(session, REQUESTED)
+    with patch_curl_from(_refused_session()), pytest.raises(BergfexRefused) as raised:
+        await async_fetch_text(REQUESTED)
 
     assert "Attention Required" not in str(raised.value)
 
 
 @pytest.mark.asyncio
 async def test_a_page_that_loads_is_returned_unchanged():
-    session = _Session(lambda: _Response(200, url=REQUESTED))
-
-    assert await async_fetch_text(session, REQUESTED) == "<html>ok</html>"
-    assert session.responses[0].content.reads == []
+    with patch_curl_from(_Session(lambda: _Response(200, url=REQUESTED))):
+        assert await async_fetch_text(REQUESTED) == "<html>ok</html>"
 
 
 @pytest.mark.asyncio
 async def test_a_missing_page_is_not_a_refusal():
     """A 404 is a wrong path; saying "blocked" would send the user after the wrong thing."""
-    session = _Session(lambda: _Response(404, body=b"nope"))
-
-    with pytest.raises(BergfexRefused) as raised:
-        await async_fetch_text(session, REQUESTED)
+    with (
+        patch_curl_from(_Session(lambda: _Response(404, body=b"nope"))),
+        pytest.raises(BergfexRefused) as raised,
+    ):
+        await async_fetch_text(REQUESTED)
 
     assert raised.value.is_refusal is False
 
@@ -223,10 +214,7 @@ def _issue(hass, host="www.bergfex.de"):
 
 
 async def _fail_setup(hass, entry, session):
-    with patch(
-        "custom_components.bergfex.coordinator.async_get_clientsession",
-        return_value=session,
-    ), patch(
+    with patch_session(session), patch(
         "homeassistant.config_entries.ConfigEntries.async_forward_entry_setups",
         return_value=None,
     ):
@@ -285,10 +273,7 @@ async def test_one_page_through_takes_it_away(hass: HomeAssistant, mock_config_e
     assert _issue(hass) is not None
 
     coordinator_session = _Session(lambda: _Response(200, url=REQUESTED))
-    with patch(
-        "custom_components.bergfex.coordinator.async_get_clientsession",
-        return_value=coordinator_session,
-    ), patch(
+    with patch_session(coordinator_session), patch(
         "homeassistant.config_entries.ConfigEntries.async_forward_entry_setups",
         return_value=None,
     ):
@@ -450,10 +435,7 @@ async def test_the_setup_dialog_tells_the_two_apart(
     """
     from custom_components.bergfex.config_flow import async_page_check
 
-    with patch(
-        "custom_components.bergfex.config_flow.async_get_clientsession",
-        return_value=_Session(lambda: _Response(status, body=BLOCK_PAGE)),
-    ):
+    with patch_curl_from(_Session(lambda: _Response(status, body=BLOCK_PAGE))):
         assert await async_page_check(hass, REQUESTED) == expected
 
 
@@ -461,10 +443,7 @@ async def test_the_setup_dialog_tells_the_two_apart(
 async def test_a_page_that_serves_is_no_problem(hass: HomeAssistant):
     from custom_components.bergfex.config_flow import async_page_check
 
-    with patch(
-        "custom_components.bergfex.config_flow.async_get_clientsession",
-        return_value=_Session(lambda: _Response(200, url=REQUESTED)),
-    ):
+    with patch_curl_from(_Session(lambda: _Response(200, url=REQUESTED))):
         assert await async_page_check(hass, REQUESTED) is None
 
 
@@ -501,87 +480,22 @@ def test_the_repair_card_names_the_way_out():
 # --- curl_cffi ------------------------------------------------------------
 
 
-class _CurlResponse:
-    def __init__(self, status, *, body=b"", headers=None, url=FINAL):
-        self.status_code = status
-        self.url = url
-        self.headers = headers or {}
-        self.content = body
-        self.text = body.decode()
-
-
-class _CurlSession:
-    instances = []
-
-    def __init__(self, response=None, error=None, **kwargs):
-        self.kwargs = kwargs
-        self.gets = []
-        self._response = response
-        self._error = error
-        _CurlSession.instances.append(self)
-
-    async def __aenter__(self):
-        return self
-
-    async def __aexit__(self, *exc):
-        return False
-
-    async def get(self, url, **kwargs):
-        self.gets.append((url, kwargs))
-        if self._error:
-            raise self._error
-        return self._response
-
-
-def _patch_curl(**answer):
-    _CurlSession.instances.clear()
-    return patch(
-        "custom_components.bergfex.fetch.AsyncSession",
-        lambda **kwargs: _CurlSession(**answer, **kwargs),
-    )
-
-
-def _ha_session():
-    return MagicMock(spec=aiohttp.ClientSession)
-
-
 @pytest.mark.asyncio
-async def test_ha_session_fetches_with_curl():
-    session = _ha_session()
-    with _patch_curl(response=_CurlResponse(200, body=b"<html>page</html>")):
-        text = await async_fetch_text(
-            session, REQUESTED, timeout=aiohttp.ClientTimeout(total=15)
-        )
+async def test_pages_are_fetched_as_chrome():
+    async def answer(url, **kwargs):
+        return CurlResponse(200, body=b"<html>page</html>", url=url)
 
-    assert text == "<html>page</html>"
-    curl = _CurlSession.instances[0]
-    assert curl.kwargs == {"impersonate": "chrome"}
+    with patch_curl(answer) as curl:
+        assert await async_fetch_text(REQUESTED, timeout=15) == "<html>page</html>"
+
+    assert curl.sessions == [{"impersonate": "chrome"}]
     assert curl.gets == [(REQUESTED, {"allow_redirects": True, "timeout": 15})]
-    session.get.assert_not_called()
-
-
-@pytest.mark.asyncio
-async def test_curl_refusal_keeps_details():
-    with _patch_curl(
-        response=_CurlResponse(
-            403,
-            body=BLOCK_PAGE,
-            headers={"cf-ray": "8f0a1b2c3d4e5f67-FRA", "server": "cloudflare"},
-        )
-    ):
-        with pytest.raises(BergfexRefused) as raised:
-            await async_fetch_text(_ha_session(), REQUESTED)
-
-    err = raised.value
-    assert err.status == 403 and err.is_refusal
-    assert err.requested_url == REQUESTED and err.final_url == FINAL
-    assert err.cf_ray == "8f0a1b2c3d4e5f67-FRA"
-    assert len(err.excerpt) <= EXCERPT_BYTES
-    assert "Attention Required" in err.excerpt
 
 
 @pytest.mark.asyncio
 async def test_curl_error_becomes_client_error():
-    with _patch_curl(error=Timeout("timed out")):
-        with pytest.raises(aiohttp.ClientError):
-            await async_fetch_text(_ha_session(), REQUESTED)
+    async def answer(url, **kwargs):
+        raise Timeout("timed out")
+
+    with patch_curl(answer), pytest.raises(aiohttp.ClientError):
+        await async_fetch_text(REQUESTED)

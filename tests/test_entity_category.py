@@ -23,6 +23,7 @@ from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from curl_fake import patch_session
 
 from custom_components.bergfex.const import DOMAIN, TYPE_ALPINE, TYPE_CROSS_COUNTRY
 from custom_components.bergfex.sensor import ALPINE_SENSORS, CROSS_COUNTRY_SENSORS
@@ -98,10 +99,7 @@ def _entry(*, resort_type, path, entry_id):
 async def _setup(hass, entry, html):
     """Run a full entry setup, so the sensors are registered for real."""
     session = MockSession(html)
-    with patch(
-        "custom_components.bergfex.coordinator.async_get_clientsession",
-        return_value=session,
-    ), patch(
+    with patch_session(session), patch(
         "custom_components.bergfex.sensor.async_get_clientsession",
         return_value=session,
     ), patch(

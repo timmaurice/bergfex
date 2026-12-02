@@ -1,8 +1,7 @@
 """Shared fixtures for the whole suite."""
 
-from unittest.mock import patch
-
 import pytest
+from curl_fake import patch_curl_from
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 import custom_components.bergfex.coordinator as bergfex_coordinator
@@ -26,34 +25,5 @@ def _no_shared_pages_between_tests():
 @pytest.fixture
 def bergfex_via_aioclient_mock(hass, aioclient_mock):
     """Route curl_cffi page fetches through aioclient_mock."""
-
-    class _Response:
-        def __init__(self, status, url, headers, body):
-            self.status_code = status
-            self.url = url
-            self.headers = headers
-            self.content = body
-            self.text = body.decode("utf-8", errors="replace")
-
-    class _AsyncSession:
-        def __init__(self, **kwargs):
-            pass
-
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, *exc):
-            return False
-
-        async def get(self, url, **kwargs):
-            session = async_get_clientsession(hass)
-            async with session.get(url, allow_redirects=True) as response:
-                return _Response(
-                    response.status,
-                    str(response.url),
-                    response.headers,
-                    await response.read(),
-                )
-
-    with patch("custom_components.bergfex.fetch.AsyncSession", _AsyncSession):
+    with patch_curl_from(async_get_clientsession(hass)):
         yield

@@ -21,6 +21,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from curl_fake import patch_session
 
 from custom_components.bergfex.__init__ import async_setup_entry
 from custom_components.bergfex.const import DOMAIN
@@ -91,10 +92,7 @@ async def test_a_failed_poll_is_not_logged_twice(
     """The coordinator logs UpdateFailed itself; we must not log it again."""
     caplog.set_level(logging.DEBUG)
 
-    with patch(
-        "custom_components.bergfex.coordinator.async_get_clientsession",
-        return_value=_BrokenSession(),
-    ), patch(
+    with patch_session(_BrokenSession()), patch(
         "homeassistant.helpers.update_coordinator.DataUpdateCoordinator.async_config_entry_first_refresh"
     ), patch(
         "homeassistant.config_entries.ConfigEntries.async_forward_entry_setups",
@@ -121,10 +119,7 @@ async def test_a_failed_setup_says_why(hass: HomeAssistant, mock_config_entry, c
     """The only signal a user gets is ours, so it has to carry the reason."""
     caplog.set_level(logging.DEBUG)
 
-    with patch(
-        "custom_components.bergfex.coordinator.async_get_clientsession",
-        return_value=_BrokenSession(),
-    ), patch(
+    with patch_session(_BrokenSession()), patch(
         "homeassistant.config_entries.ConfigEntries.async_forward_entry_setups",
         return_value=None,
     ):
@@ -158,10 +153,7 @@ async def test_a_retried_setup_repeats_the_warning_only_once(
     """Setup is retried on a backoff; the reason does not change with it."""
     caplog.set_level(logging.DEBUG)
 
-    with patch(
-        "custom_components.bergfex.coordinator.async_get_clientsession",
-        return_value=_BrokenSession(),
-    ), patch(
+    with patch_session(_BrokenSession()), patch(
         "homeassistant.config_entries.ConfigEntries.async_forward_entry_setups",
         return_value=None,
     ):

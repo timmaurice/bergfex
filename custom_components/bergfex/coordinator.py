@@ -159,7 +159,6 @@ async def _async_shared(
 
 async def _async_region_page(
     hass: HomeAssistant,
-    session,
     url: str,
     lang: str,
     parser: Callable[[str, str], dict[str, Any]],
@@ -170,7 +169,7 @@ async def _async_region_page(
 
     async def fetch() -> dict[str, Any] | None:
         _LOGGER.debug("Fetching %s from: %s", context, url)
-        html = await async_fetch_text_or_none(session, url, context=context)
+        html = await async_fetch_text_or_none(url, context=context)
         if html is None:
             return None
         return await hass.async_add_executor_job(parser, html, lang)
@@ -198,7 +197,7 @@ def detail_page_url(domain: str, area_path: str, resort_type: str) -> str:
 
 
 async def _async_forecast_images(
-    hass: HomeAssistant, session, forecast_url: str, page: int
+    hass: HomeAssistant, forecast_url: str, page: int
 ) -> dict[str, str] | None:
     """Return one region forecast page's images, fetching it at most once per TTL.
 
@@ -209,7 +208,7 @@ async def _async_forecast_images(
     async def fetch() -> dict[str, str] | None:
         _LOGGER.debug("Fetching forecast images from: %s", forecast_url)
         forecast_html = await async_fetch_text_or_none(
-            session, forecast_url, context=f"forecast page {page}"
+            forecast_url, context=f"forecast page {page}"
         )
         if forecast_html is None:
             return None
@@ -277,7 +276,7 @@ class BergfexCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
             url = detail_page_url(domain, area_path, resort_type)
 
             _LOGGER.debug("Fetching resort data from: %s", url)
-            html = await async_fetch_text(session, url)
+            html = await async_fetch_text(url)
             # One page through is proof the network is not being turned away.
             async_note_success(hass, self.config_entry)
 
@@ -297,7 +296,6 @@ class BergfexCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
                         # fetch serves all of that country's entries.
                         overview_data = await _async_region_page(
                             hass,
-                            session,
                             overview_url,
                             lang,
                             parse_cross_country_overview_data,
@@ -405,7 +403,6 @@ class BergfexCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
                         )
                         try:
                             main_html = await async_fetch_text_or_none(
-                                session,
                                 main_url,
                                 context="main page for the price",
                             )
@@ -460,7 +457,6 @@ class BergfexCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
                     # not identify what failed. The refusal carries it.
                     overview_data = await _async_region_page(
                         hass,
-                        session,
                         snow_report_url,
                         lang,
                         parse_overview_data,
@@ -529,7 +525,7 @@ class BergfexCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
                     )
                     try:
                         image_data = await _async_forecast_images(
-                            hass, session, forecast_url, i
+                            hass, forecast_url, i
                         )
                         if image_data is None:
                             continue

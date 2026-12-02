@@ -132,7 +132,10 @@ async def _setup(hass: HomeAssistant, entry: MockConfigEntry) -> None:
 
 
 async def test_form_offers_every_language_with_the_current_one_selected(
-    hass: HomeAssistant, enable_custom_integrations, aioclient_mock, bergfex_via_aioclient_mock
+    hass: HomeAssistant,
+    enable_custom_integrations,
+    aioclient_mock,
+    bergfex_via_aioclient_mock,
 ):
     _mock_bergfex(aioclient_mock)
     entry = _entry()
@@ -152,7 +155,10 @@ async def test_form_offers_every_language_with_the_current_one_selected(
 
 
 async def test_switching_language_keeps_every_identity_and_reloads(
-    hass: HomeAssistant, enable_custom_integrations, aioclient_mock, bergfex_via_aioclient_mock
+    hass: HomeAssistant,
+    enable_custom_integrations,
+    aioclient_mock,
+    bergfex_via_aioclient_mock,
 ):
     _mock_bergfex(aioclient_mock)
     entry = _entry()
@@ -198,7 +204,10 @@ async def test_switching_language_keeps_every_identity_and_reloads(
 
 
 async def test_a_page_the_new_domain_does_not_serve_changes_nothing(
-    hass: HomeAssistant, enable_custom_integrations, aioclient_mock, bergfex_via_aioclient_mock
+    hass: HomeAssistant,
+    enable_custom_integrations,
+    aioclient_mock,
+    bergfex_via_aioclient_mock,
 ):
     _mock_bergfex(aioclient_mock, english_page={"status": 404})
     entry = _entry()
@@ -229,7 +238,10 @@ async def test_a_page_the_new_domain_does_not_serve_changes_nothing(
 
 
 async def test_no_connection_to_the_new_domain_changes_nothing(
-    hass: HomeAssistant, enable_custom_integrations, aioclient_mock, bergfex_via_aioclient_mock
+    hass: HomeAssistant,
+    enable_custom_integrations,
+    aioclient_mock,
+    bergfex_via_aioclient_mock,
 ):
     _mock_bergfex(aioclient_mock, english_page={"exc": TimeoutError()})
     entry = _entry()
@@ -246,7 +258,10 @@ async def test_no_connection_to_the_new_domain_changes_nothing(
 
 
 async def test_keeping_the_language_does_not_reload(
-    hass: HomeAssistant, enable_custom_integrations, aioclient_mock, bergfex_via_aioclient_mock
+    hass: HomeAssistant,
+    enable_custom_integrations,
+    aioclient_mock,
+    bergfex_via_aioclient_mock,
 ):
     _mock_bergfex(aioclient_mock)
     entry = _entry()
@@ -267,7 +282,10 @@ async def test_keeping_the_language_does_not_reload(
 
 
 async def test_an_entry_deleted_while_the_form_is_open_aborts(
-    hass: HomeAssistant, enable_custom_integrations, aioclient_mock, bergfex_via_aioclient_mock
+    hass: HomeAssistant,
+    enable_custom_integrations,
+    aioclient_mock,
+    bergfex_via_aioclient_mock,
 ):
     _mock_bergfex(aioclient_mock)
     entry = _entry()
@@ -287,7 +305,10 @@ async def test_an_entry_deleted_while_the_form_is_open_aborts(
 
 
 async def test_changing_the_interval_reloads_through_the_options_flow(
-    hass: HomeAssistant, enable_custom_integrations, aioclient_mock, bergfex_via_aioclient_mock
+    hass: HomeAssistant,
+    enable_custom_integrations,
+    aioclient_mock,
+    bergfex_via_aioclient_mock,
 ):
     """The reload moved from an update listener to OptionsFlowWithReload.
 

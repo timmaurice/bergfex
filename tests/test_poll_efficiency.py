@@ -17,6 +17,7 @@ from unittest.mock import patch
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from curl_fake import patch_session
 
 import custom_components.bergfex.coordinator as bergfex_coordinator
 from custom_components.bergfex.const import DOMAIN
@@ -99,10 +100,7 @@ def _entry(*, name, path, entry_id):
 async def _setup(hass, entry, session):
     if entry.entry_id not in hass.config_entries._entries:
         entry.add_to_hass(hass)
-    with patch(
-        "custom_components.bergfex.coordinator.async_get_clientsession",
-        return_value=session,
-    ), patch(
+    with patch_session(session), patch(
         "custom_components.bergfex.sensor.async_get_clientsession",
         return_value=session,
     ), patch(
@@ -403,10 +401,7 @@ async def test_a_resorts_main_page_is_fetched_once_a_day(
     await _setup(hass, entry, session)
     coordinator = entry.runtime_data
 
-    with patch(
-        "custom_components.bergfex.coordinator.async_get_clientsession",
-        return_value=session,
-    ):
+    with patch_session(session):
         await coordinator.async_refresh()
         await coordinator.async_refresh()
         assert session.urls.count(main) == 1

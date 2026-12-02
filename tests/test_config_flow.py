@@ -562,7 +562,6 @@ async def test_a_refused_resort_list_says_so_on_the_form(
     """
     url = "https://www.bergfex.at/oesterreich/schneebericht/"
     with (
-        patch("custom_components.bergfex.config_flow.async_get_clientsession"),
         patch(
             "custom_components.bergfex.config_flow.async_fetch_text",
             side_effect=BergfexRefused(status=status, requested_url=url, final_url=url),
