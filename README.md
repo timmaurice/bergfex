@@ -14,6 +14,9 @@
 
 This custom integration for Home Assistant fetches snow reports and ski resort data directly from [Bergfex](https://www.bergfex.com). Since Bergfex does not provide a public API, this component scrapes the data from their website. It includes a bundled Lovelace card for visualising resort conditions at a glance.
 
+> [!NOTE]
+> **Not affiliated with bergfex.** This is an independent community project. It is not made, endorsed or supported by bergfex GmbH. All snow reports, forecasts and images belong to [bergfex](https://www.bergfex.com) and are credited to them: every entity carries the attribution "Data provided by bergfex", and the card and device pages link to each resort's bergfex page. "bergfex" is a name of bergfex GmbH, used here only to say where the data comes from.
+
 <img src="https://raw.githubusercontent.com/timmaurice/bergfex/main/image.png" alt="Card Screenshot" />
 
 ## Features

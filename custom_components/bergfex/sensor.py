@@ -22,6 +22,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity, UpdateFa
 from homeassistant.util import slugify
 
 from .const import (
+    ATTRIBUTION,
     BASE_URL,
     CONF_COUNTRY,
     CONF_DOMAIN,
@@ -222,6 +223,7 @@ async def async_setup_entry(
 class BergfexSensor(CoordinatorEntity[BergfexCoordinator], SensorEntity):
     """Representation of a Bergfex Sensor."""
 
+    _attr_attribution = ATTRIBUTION
     _attr_has_entity_name = True
 
     def __init__(
