@@ -1,4 +1,5 @@
 DOMAIN = "bergfex"
+ATTRIBUTION = "Data provided by bergfex"
 CONF_SKI_AREA = "ski_area"
 CONF_COUNTRY = "country"
 CONF_LANGUAGE = "language"

@@ -16,6 +16,7 @@ from .coordinator import BergfexConfigEntry, BergfexCoordinator
 from .config_flow import entry_area_name
 from .unique_id import build_unique_id
 from .const import (
+    ATTRIBUTION,
     BASE_URL,
     CONF_DOMAIN,
     CONF_SKI_AREA,
@@ -84,6 +85,7 @@ async def async_setup_entry(
 class BergfexImage(ImageEntity):
     """Representation of a Bergfex Image."""
 
+    _attr_attribution = ATTRIBUTION
     _attr_has_entity_name = True
     _attr_name: str | None = None
 
