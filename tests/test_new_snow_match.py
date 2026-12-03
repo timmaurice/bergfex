@@ -11,6 +11,7 @@ from unittest.mock import patch
 import pytest
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from curl_fake import patch_session
 
 import custom_components.bergfex.coordinator as bergfex_coordinator
 from custom_components.bergfex.const import DOMAIN
@@ -112,10 +113,7 @@ async def test_new_snow_is_taken_from_the_resort_and_not_a_neighbour_whose_path_
     )
     entry.add_to_hass(hass)
     session = Session()
-    with patch(
-        "custom_components.bergfex.coordinator.async_get_clientsession",
-        return_value=session,
-    ), patch(
+    with patch_session(session), patch(
         "custom_components.bergfex.sensor.async_get_clientsession",
         return_value=session,
     ), patch(

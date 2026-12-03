@@ -10,6 +10,9 @@ raise_for_status() fires before anything is read. A user could only report
 "403, message='Forbidden'", which does not say whether an address was blocked, a
 rate limit hit, or a rule matched - and names the end of a redirect chain
 without saying what was asked for.
+
+Cloudflare blocks aiohttp's TLS fingerprint with a 403, so pages are fetched
+with curl_cffi impersonating Chrome.
 """
 
 from __future__ import annotations
@@ -17,6 +20,10 @@ from __future__ import annotations
 import logging
 import re
 from typing import Any
+
+import aiohttp
+from curl_cffi.requests import AsyncSession
+from curl_cffi.requests.exceptions import RequestException
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -87,22 +94,12 @@ class BergfexRefused(Exception):
         return f"{parts[0]} ({'; '.join(parts[1:])})" if len(parts) > 1 else parts[0]
 
 
-async def _async_refusal(response: Any, requested_url: str) -> BergfexRefused:
-    """Build the exception, reading just enough of the body to explain it.
-
-    `text()` is never called here: a bergfex page is around 200 KB and none of it
-    belongs in a log line, while a block page says what matters in its first
-    paragraph.
-    """
-    try:
-        raw = await response.content.read(EXCERPT_BYTES)
-    except Exception:  # pragma: no cover - a torn-off body is not the story
-        raw = b""
-
+def _refusal(response: Any, requested_url: str) -> BergfexRefused:
+    raw = (response.content or b"")[:EXCERPT_BYTES]
     excerpt = _WHITESPACE.sub(" ", raw.decode("utf-8", errors="replace")).strip()
 
     return BergfexRefused(
-        status=response.status,
+        status=response.status_code,
         requested_url=requested_url,
         final_url=str(response.url),
         cf_ray=response.headers.get("cf-ray"),
@@ -112,24 +109,23 @@ async def _async_refusal(response: Any, requested_url: str) -> BergfexRefused:
     )
 
 
-async def async_fetch_text(session: Any, url: str, *, timeout: Any = None) -> str:
-    """Return a bergfex page, or raise BergfexRefused saying why not.
-
-    `timeout` is passed through only when given, because the mock sessions in
-    the tests take the arguments the integration actually uses.
-    """
-    kwargs = {"allow_redirects": True}
+async def async_fetch_text(url: str, *, timeout: float | None = None) -> str:
+    """Return a bergfex page, or raise BergfexRefused saying why not."""
+    kwargs: dict[str, Any] = {"allow_redirects": True}
     if timeout is not None:
         kwargs["timeout"] = timeout
-    async with session.get(url, **kwargs) as response:
-        if response.status != 200:
-            raise await _async_refusal(response, url)
-        return await response.text()
+    try:
+        async with AsyncSession(impersonate="chrome") as curl:
+            response = await curl.get(url, **kwargs)
+    except RequestException as err:
+        # callers handle aiohttp.ClientError
+        raise aiohttp.ClientError(f"{url}: {err}") from err
+    if response.status_code != 200:
+        raise _refusal(response, url)
+    return response.text
 
 
-async def async_fetch_text_or_none(
-    session: Any, url: str, *, context: str
-) -> str | None:
+async def async_fetch_text_or_none(url: str, *, context: str) -> str | None:
     """Return a page, or None after saying what came back instead.
 
     For the fetches a poll can do without - the forecast pages, the region
@@ -137,7 +133,7 @@ async def async_fetch_text_or_none(
     integer, which could not be told apart from any other failure.
     """
     try:
-        return await async_fetch_text(session, url)
+        return await async_fetch_text(url)
     except BergfexRefused as err:
         _LOGGER.warning("Could not fetch %s: %s", context, err)
         return None

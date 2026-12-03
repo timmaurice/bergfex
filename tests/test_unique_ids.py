@@ -15,6 +15,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from curl_fake import patch_curl_from, patch_session
 
 from custom_components import bergfex
 from custom_components.bergfex.const import DOMAIN
@@ -96,10 +97,7 @@ async def _setup(hass, entry):
     """
     if entry.entry_id not in hass.config_entries._entries:
         entry.add_to_hass(hass)
-    with patch(
-        "custom_components.bergfex.coordinator.async_get_clientsession",
-        return_value=MockSession(),
-    ), patch(
+    with patch_session(MockSession()), patch(
         "custom_components.bergfex.sensor.async_get_clientsession",
         return_value=MockSession(),
     ), patch(
@@ -471,7 +469,10 @@ async def test_duplicate_entries_keep_their_own_coordinator(
         fetched.append(url)
         return get(self, url, *args, **kwargs)
 
-    with patch.object(MockSession, "get", _counting_get):
+    with (
+        patch.object(MockSession, "get", _counting_get),
+        patch_curl_from(MockSession()),
+    ):
         await leftover.runtime_data.async_refresh()
 
     assert fetched, "the leftover's coordinator was shut down with the winner"

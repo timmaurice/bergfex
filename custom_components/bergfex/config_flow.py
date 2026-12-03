@@ -13,7 +13,6 @@ from homeassistant.config_entries import ConfigFlowResult
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers import selector
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .fetch import BergfexRefused, async_fetch_text
 from .const import (
@@ -55,7 +54,7 @@ _SUBPAGE_SEGMENTS = frozenset({SNOW_REPORT_SEGMENT, "loipen", "langlaufen"})
 
 # How long the reconfigure step waits for the area page on the new domain. The
 # user is looking at a spinner meanwhile, so this is far shorter than a poll's.
-_PAGE_CHECK_TIMEOUT = aiohttp.ClientTimeout(total=15)
+_PAGE_CHECK_TIMEOUT = 15
 
 
 def language_options() -> dict[str, str]:
@@ -81,9 +80,8 @@ async def async_page_check(hass: HomeAssistant, url: str) -> str | None:
     whose connection is fine and whose address is being turned away - and it
     carried no ray id, so there was nothing to pass on either.
     """
-    session = async_get_clientsession(hass)
     try:
-        await async_fetch_text(session, url, timeout=_PAGE_CHECK_TIMEOUT)
+        await async_fetch_text(url, timeout=_PAGE_CHECK_TIMEOUT)
     except BergfexRefused as err:
         if err.is_refusal:
             _LOGGER.warning("Bergfex refused the check of %s: %s", url, err)
@@ -210,9 +208,8 @@ async def get_ski_areas(
 ) -> dict[str, str]:
     """Fetch the list of ski areas from Bergfex."""
     try:
-        session = async_get_clientsession(hass)
         url = f"{domain}{country_path}"
-        html = await async_fetch_text(session, url)
+        html = await async_fetch_text(url)
         soup = BeautifulSoup(html, "html.parser")
         table = soup.find("table", class_="snow") or soup.find(
             "table", class_="status-table"
