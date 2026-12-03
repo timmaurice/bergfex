@@ -1,8 +1,9 @@
 """Answers bergfex from the repository's HTML fixtures, inside the e2e container.
 
 Python imports this module on start-up when /stub is on PYTHONPATH (see
-docker-compose.yml). It replaces `aiohttp.ClientSession.get` for bergfex hosts
-only; every other host is fetched for real.
+docker-compose.yml). It replaces `aiohttp.ClientSession.get` and curl_cffi's
+`AsyncSession.get` (which fetch.py uses for pages) for bergfex hosts only; every
+other host is fetched for real.
 
 Why: the suite needs a configured bergfex entry with sensors, and bergfex
 refuses (HTTP 429) the shared addresses CI runs on - the same reason the live
@@ -19,9 +20,12 @@ Everything else answers 404, which the integration treats as "page not there".
 
 from __future__ import annotations
 
+import importlib.abc
+import importlib.machinery
 import logging
 import os
 import re
+import sys
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -99,4 +103,46 @@ def _install() -> None:
     aiohttp.ClientSession.get = get
 
 
+class _CurlResponse:
+    def __init__(self, answer: _Response) -> None:
+        self.url = answer.url
+        self.status_code = answer.status
+        self.headers = answer.headers
+        self.text = answer._body
+        self.content = answer._body.encode("utf-8")
+
+
+def _patch_curl(requests_module) -> None:
+    session = requests_module.AsyncSession
+    original = session.get
+
+    async def get(self, url, *args, **kwargs):
+        host = urlsplit(str(url)).hostname or ""
+        if _BERGFEX_HOST.search(host):
+            return _CurlResponse(_answer(str(url)))
+        return await original(self, url, *args, **kwargs)
+
+    session.get = get
+
+
+# Home Assistant installs curl_cffi only when it loads the integration, so it is
+# patched on first import rather than here.
+class _PatchCurlOnImport(importlib.abc.MetaPathFinder):
+    def find_spec(self, name, path, target=None):
+        if name != "curl_cffi.requests":
+            return None
+        spec = importlib.machinery.PathFinder.find_spec(name, path)
+        if spec is None:
+            return None
+        exec_module = spec.loader.exec_module
+
+        def exec_and_patch(module):
+            exec_module(module)
+            _patch_curl(module)
+
+        spec.loader.exec_module = exec_and_patch
+        return spec
+
+
 _install()
+sys.meta_path.insert(0, _PatchCurlOnImport())
