@@ -46,7 +46,7 @@ jobs:
       - name: Report and check the resolved core
         run: |
           # requirements-test.txt pins nothing, and
-          # pytest-homeassistant-custom-component pins an *exact* homeassistant.
+          # pytest-homeassistant pins an *exact* homeassistant.
           # So the core under test is chosen by the resolver, not by this repo,
           # and it can move without a commit. Print it so every run says which
           # core it tested, and fail if the resolver has quietly walked backwards
@@ -60,13 +60,13 @@ jobs:
           from packaging.version import Version
 
           core = version("homeassistant")
-          phcc = version("pytest-homeassistant-custom-component")
+          test_package = version("pytest-homeassistant")
           floor = os.environ["MINIMUM_CORE"]
 
-          print(f"python                                = {sys.version.split()[0]}")
-          print(f"homeassistant                         = {core}")
-          print(f"pytest-homeassistant-custom-component = {phcc}")
-          print(f"minimum core this job accepts         = {floor}")
+          print(f"python                        = {sys.version.split()[0]}")
+          print(f"homeassistant                 = {core}")
+          print(f"pytest-homeassistant          = {test_package}")
+          print(f"minimum core this job accepts = {floor}")
 
           failures = []
 
@@ -82,13 +82,13 @@ jobs:
           # rather than leaving a mismatch to be puzzled out from two versions.
           pinned = [
               Requirement(r)
-              for r in (requires("pytest-homeassistant-custom-component") or [])
+              for r in (requires("pytest-homeassistant") or [])
               if Requirement(r).name == "homeassistant"
           ]
           for requirement in pinned:
               if not requirement.specifier.contains(core, prereleases=True):
                   failures.append(
-                      f"pytest-homeassistant-custom-component {phcc} pins "
+                      f"pytest-homeassistant {test_package} pins "
                       f"homeassistant{requirement.specifier}, but {core} is installed."
                   )
 

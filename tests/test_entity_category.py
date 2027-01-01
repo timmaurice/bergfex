@@ -22,7 +22,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.bergfex.const import DOMAIN, TYPE_ALPINE, TYPE_CROSS_COUNTRY
 from custom_components.bergfex.sensor import ALPINE_SENSORS, CROSS_COUNTRY_SENSORS

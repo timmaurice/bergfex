@@ -8,7 +8,7 @@ behind it, which is what the duplicate forecast images turned out to be.
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
-from pytest_homeassistant_custom_component.common import MockConfigEntry, flush_store
+from pytest_homeassistant.common import MockConfigEntry, flush_store
 
 from custom_components.bergfex.__init__ import (
     ORPHANED_ENTITIES_ISSUE_ID,
