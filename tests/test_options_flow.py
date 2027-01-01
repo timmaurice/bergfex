@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from homeassistant.config_entries import OptionsFlowWithReload
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.bergfex.config_flow import OptionsFlowHandler
 from custom_components.bergfex.const import (

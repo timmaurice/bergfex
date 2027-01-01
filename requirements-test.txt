@@ -1,5 +1,10 @@
-homeassistant
-pytest-homeassistant-custom-component
+# Home Assistant's own test package: core publishes it with every release and pins
+# that release, so the suite runs on the newest core (see the check in tests.yml).
+pytest-homeassistant
+# Core's own pins, from the latest release. Without them pip installs newer
+# versions than core runs on, and core's test fixtures break. The long option on
+# purpose: Dependabot takes the URL behind a "-c" for a file in this repository.
+--constraint https://raw.githubusercontent.com/home-assistant/core/master/homeassistant/package_constraints.txt
 pytest
 pytest-asyncio
 pytest-socket

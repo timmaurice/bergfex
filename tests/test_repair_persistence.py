@@ -10,7 +10,7 @@ survive one.
 import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
-from pytest_homeassistant_custom_component.common import MockConfigEntry, flush_store
+from pytest_homeassistant.common import MockConfigEntry, flush_store
 
 from custom_components.bergfex.__init__ import (
     CARD_FILENAME,

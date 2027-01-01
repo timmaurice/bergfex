@@ -8,7 +8,7 @@ a device after the fact. The card headed those resorts in lower case.
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.bergfex.__init__ import _async_refresh_device_name
 from custom_components.bergfex.const import CONF_SKI_AREA, DOMAIN

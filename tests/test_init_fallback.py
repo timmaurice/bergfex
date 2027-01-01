@@ -12,7 +12,7 @@ from custom_components.bergfex.__init__ import (
 from custom_components.bergfex.config_flow import entry_area_name
 from custom_components.bergfex.const import DOMAIN
 from custom_components.bergfex.unique_id import coordinator_key
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 
 @pytest.fixture
@@ -473,7 +473,7 @@ async def test_the_repair_deletes_the_duplicate_entry(
     assert await async_setup_component(hass, "repairs", {})
     hass.config.components.add(DOMAIN)
 
-    flow_manager = hass.data["repairs"]["flow_manager"]
+    flow_manager = hass.data["repairs"].flow_manager
     issue_id = f"{DUPLICATE_ENTRY_ISSUE_ID}_second_entry"
 
     result = await flow_manager.async_init(DOMAIN, data={"issue_id": issue_id})

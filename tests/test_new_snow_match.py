@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 import pytest
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 import custom_components.bergfex.coordinator as bergfex_coordinator
 from custom_components.bergfex.const import DOMAIN
